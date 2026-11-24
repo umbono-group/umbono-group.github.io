@@ -60,7 +60,8 @@ input,select,textarea{font-size:16px}
 .btn.s{min-height:34px}
 dialog{max-height:90vh;overflow:auto}
 #f>.row:last-child{position:sticky;bottom:-16px;background:var(--sf);margin:16px -16px -16px!important;padding:10px 16px;border-top:1px solid var(--bd)}
-@media (max-width:560px){main{padding:8px 12px 40px}header{padding:12px 12px 0}.grid{grid-template-columns:1fr}.bar h2{font-size:16px}}
+.om{display:none}
+@media (max-width:560px){.om{display:block}.od{display:none}main{padding:8px 12px 40px}header{padding:12px 12px 0}.grid{grid-template-columns:1fr}.bar h2{font-size:16px}}
 @media print{header,.noprint,#st{display:none!important}body{background:#fff;color:#000}.rep{border:0;padding:0}}
 </style>
 </head>
@@ -83,7 +84,7 @@ d.classList.add("shim");
 d.showModal=function(){d.setAttribute("open","");d.open=true};
 d.close=function(){if(!d.hasAttribute("open"))return;d.removeAttribute("open");d.open=false;d.dispatchEvent(new Event("close"))};
 d.open=false})();
-var S={clients:[],equipes:[],chantiers:[],finances:[],devis:[],pointages:[],taches:[],ent:{}},rapC="",tab="dash",KEY="gestion-chantiers-v1",ref=null,tm=null;
+var S={clients:[],equipes:[],chantiers:[],finances:[],achats:[],devis:[],pointages:[],taches:[],ent:{}},rapC="",tab="dash",KEY="gestion-chantiers-v1",ref=null,tm=null;
 var STAT=["Devis","En cours","En pause","Terminé"];
 var CATS=["Matériaux","Main-d’œuvre","Transport","Matériel","Autre"];
 var $=function(i){return document.getElementById(i)};
@@ -98,16 +99,18 @@ clients:{t:"Client",f:[["nom","Nom","text"],["tel","Téléphone","text"],["email
 equipes:{t:"Membre d’équipe",f:[["nom","Nom","text"],["role","Spécialité (ex. maçon, poseur)","text"],["tel","Téléphone","text"],["tarif","Tarif journalier (FCFA)","number"]]},
 chantiers:{t:"Chantier",f:[["nom","Nom du chantier","text"],["client","Client","ref:clients"],["lieu","Lieu","text"],["statut","Statut","sel:"+STAT.join("|")],["debut","Début","date"],["fin","Fin prévue","date"],["budget","Budget (FCFA)","number"],["avanc","Avancement (%)","number"],["equipe","Équipe affectée","multi:equipes"]]},
 finances:{t:"Opération",f:[["type","Type","sel:Recette|Dépense"],["date","Date","date"],["montant","Montant (FCFA)","number"],["chantier","Chantier","ref:chantiers"],["tache","Tâche (facultatif)","ref:taches"],["cat","Catégorie","sel:"+CATS.join("|")],["desc","Description","text"]]},
+achats:{t:"Achat",f:[["date","Date d’achat","date"],["article","Article / matériau (ex. Ciment CPJ 42.5)","dl:articles"],["cat","Catégorie","sel:Matériaux|Matériel|Transport|Autre"],["qte","Quantité","number"],["unite","Unité (sac, kg, m³, barre…)","dl:unites"],["pu","Prix unitaire (FCFA)","number"],["chantier","Chantier","ref:chantiers"],["tache","Tâche (facultatif)","ref:taches"],["fournisseur","Fournisseur (facultatif)","dl:fournisseurs"],["note","Note","text"]]},
 devis:{t:"Devis / Facture",f:[["type","Type","sel:Devis|Facture"],["numero","Numéro","text"],["date","Date","date"],["client","Client","ref:clients"],["chantier","Chantier","ref:chantiers"],["tache","Tâche (facultatif)","ref:taches"],["montant","Montant (FCFA)","number"],["statut","Statut","sel:Brouillon|Envoyé|Accepté|Payé|Refusé"],["desc","Objet","text"]]},
 pointages:{t:"Pointage",f:[["date","Date","date"],["membre","Ouvrier","ref:equipes"],["chantier","Chantier","ref:chantiers"],["tache","Tâche (facultatif)","ref:taches"],["jours","Jours travaillés","number"],["note","Note","text"]]},
 taches:{t:"Tâche",f:[["nom","Nom de la tâche","text"],["chantier","Chantier","ref:chantiers"],["budget","Budget alloué (FCFA)","number"],["statut","Statut","sel:À faire|En cours|Terminé"],["desc","Détails","text"]]}
 };
-var REQ={clients:[["nom","Nom"]],equipes:[["nom","Nom"]],chantiers:[["nom","Nom du chantier"]],taches:[["nom","Nom de la tâche"],["chantier","Chantier"]],finances:[["montant","Montant"]],devis:[["montant","Montant"]],pointages:[["membre","Ouvrier"],["jours","Jours travaillés"]]};
+var REQ={clients:[["nom","Nom"]],equipes:[["nom","Nom"]],chantiers:[["nom","Nom du chantier"]],taches:[["nom","Nom de la tâche"],["chantier","Chantier"]],finances:[["montant","Montant"]],devis:[["montant","Montant"]],pointages:[["membre","Ouvrier"],["jours","Jours travaillés"]],achats:[["article","Article / matériau"],["qte","Quantité"],["pu","Prix unitaire"]]};
 function tcost(tid){
   var c={fact:0,mat:0,mo:0,aut:0};
   S.devis.forEach(function(d){if(d.tache===tid&&d.type=="Facture")c.fact+=Number(d.montant)||0});
   S.finances.forEach(function(f){if(f.tache===tid&&f.type=="Dépense"){var v=Number(f.montant)||0;if(f.cat==CATS[0])c.mat+=v;else if(f.cat==CATS[1])c.mo+=v;else c.aut+=v}});
   S.pointages.forEach(function(p){if(p.tache===tid){var m=by("equipes",p.membre);c.mo+=(Number(p.jours)||0)*(m?Number(m.tarif)||0:0)}});
+  S.achats.forEach(function(a){if(a.tache===tid){if(a.cat=="Matériaux")c.mat+=atot(a);else c.aut+=atot(a)}});
   c.use=c.mat+c.mo+c.aut;return c;
 }
 function tdep(tid){return tcost(tid).use}
@@ -184,7 +187,7 @@ function editEnt(){
     rd.onload=function(){
       try{
         var o=JSON.parse(rd.result);
-        if(!o||typeof o!=="object"||!["clients","chantiers","equipes","finances","devis","pointages","taches"].some(function(k){return Array.isArray(o[k])}))throw new Error("format");
+        if(!o||typeof o!=="object"||!["clients","chantiers","equipes","finances","achats","devis","pointages","taches"].some(function(k){return Array.isArray(o[k])}))throw new Error("format");
         if(!confirm("Remplacer toutes les données actuelles par cette sauvegarde ?"))return;
         for(var k in S)S[k]=(k=="ent"?(o.ent&&typeof o.ent=="object"?o.ent:{}):(Array.isArray(o[k])?o[k]:[]));
         save();$("dlg").close();render();alert("Données restaurées.");
@@ -249,28 +252,38 @@ function field(f,v){
   if(t.indexOf("sel:")==0){return h+"<select"+nme+">"+t.slice(4).split("|").map(function(o){return"<option"+(o===v?" selected":"")+">"+o+"</option>"}).join("")+"</select>"}
   if(t.indexOf("ref:")==0){var c=t.slice(4);return h+"<select"+nme+"><option value=''>—</option>"+S[c].map(function(x){return"<option value='"+x.id+"'"+(x.id===v?" selected":"")+">"+esc((x.nom||x.numero||x.desc)+(c=="taches"?" ("+nm("chantiers",x.chantier)+")":""))+"</option>"}).join("")+"</select>"}
   if(t.indexOf("multi:")==0){var c2=t.slice(6),a=v||[];return h+"<select"+nme+" multiple>"+S[c2].map(function(x){return"<option value='"+x.id+"'"+(a.indexOf(x.id)>-1?" selected":"")+">"+esc(x.nom)+"</option>"}).join("")+"</select>"}
+  if(t.indexOf("dl:")==0){var src=t.slice(3),lid="dl-"+src;return h+"<input"+nme+" type='text' autocomplete='off' list='"+lid+"' value=\""+esc(v)+"\"><datalist id='"+lid+"'>"+sugg(src).map(function(x){return"<option value=\""+esc(x)+"\">"}).join("")+"</datalist>"}
+  if(t=="number")return h+"<input"+nme+' type="text" inputmode="decimal" autocomplete="off" data-num="1" value="'+esc(v==null||v===""?"":String(v).replace(".",","))+'">';
   return h+"<input"+nme+' type="'+t+'" value="'+esc(v)+'">';
 }
 function edit(kind,id){
   var sc=SCHEMA[kind],o=id?by(kind,id):{};
-  if(!id&&(kind=="finances"||kind=="devis"||kind=="pointages")){o={date:new Date().toISOString().slice(0,10)};if(kind=="pointages")o.jours=1}
+  if(!id&&(kind=="finances"||kind=="devis"||kind=="pointages"||kind=="achats")){o={date:new Date().toISOString().slice(0,10)};if(kind=="pointages")o.jours=1;if(kind=="achats"){o.cat="Matériaux";if(aCh)o.chantier=aCh}}
   $("f").innerHTML="<h3 style='margin:0'>"+(id?"Modifier":"Ajouter")+" — "+sc.t+"</h3>"+sc.f.map(function(f){return field(f,o[f[0]])}).join("")+
   "<div class='row' style='margin-top:16px;justify-content:flex-end'><button type='button' class='btn g' id='cx'>Annuler</button><button type='button' class='btn' id='ok'>Enregistrer</button></div>";
   $("cx").onclick=function(){$("dlg").close()};
+  if(kind=="achats"){
+    var fe=$("f").elements,tt=document.createElement("div");tt.className="card";tt.style.marginTop="12px";
+    fe["pu"].parentNode.insertBefore(tt,fe["pu"].nextSibling);
+    var upd=function(){tt.innerHTML="<span class='mu'>Total de l’achat</span><div class='kpi'>"+fm(num(fe["qte"].value)*num(fe["pu"].value))+"</div>"};
+    fe["qte"].oninput=upd;fe["pu"].oninput=upd;upd();
+    fe["article"].onchange=function(){var lp=lastPrice(this.value);if(lp){if(!fe["pu"].value)fe["pu"].value=lp.pu;if(!fe["unite"].value)fe["unite"].value=lp.unite||"";upd()}};
+  }
   $("ok").onclick=function(){
     var el0=$("f").elements,need=REQ[kind];
-    if(need){var miss=need.filter(function(n){var e=el0[n[0]];return !e||!String(e.value).trim()||(e.type=="number"&&!(Number(e.value)>0))});
+    if(need){var miss=need.filter(function(n){var e=el0[n[0]];return !e||!String(e.value).trim()||(e.getAttribute("data-num")&&!(num(e.value)>0))});
       if(miss.length){alert("Veuillez renseigner : "+miss.map(function(n){return n[1]}).join(", ")+".");var fe=el0[miss[0][0]];if(fe&&fe.focus)fe.focus();return}}
     var r=id?by(kind,id):{id:newId()};
     sc.f.forEach(function(f){
       var el=$("f").elements[f[0]];
       if(f[2].indexOf("multi:")==0){r[f[0]]=Array.prototype.filter.call(el.options,function(x){return x.selected}).map(function(x){return x.value})}
-      else if(f[2]=="number"){r[f[0]]=Number(el.value)||0}
+      else if(f[2]=="number"){r[f[0]]=num(el.value)}
       else r[f[0]]=el.value;
     });
     if(r.tache){var tk=by("taches",r.tache);if(tk)r.chantier=tk.chantier}
     if(kind=="chantiers")r.avanc=Math.max(0,Math.min(100,Number(r.avanc)||0));
     if(kind=="pointages")r.jours=Math.max(0,Number(r.jours)||0);
+    if(kind=="achats"){r.article=String(r.article||"").trim().replace(/\s+/g," ");r.unite=String(r.unite||"").trim();r.fournisseur=String(r.fournisseur||"").trim();r.total=Math.round(num(r.qte)*num(r.pu))}
     if(typeof r.nom=="string")r.nom=r.nom.trim();
     if(!id)S[kind].push(r);
     save();$("dlg").close();render();
@@ -278,11 +291,11 @@ function edit(kind,id){
   $("dlg").showModal();
 }
 function del(kind,id){
-  var LINK={chantiers:{f:"chantier",in:["taches","finances","devis","pointages"]},taches:{f:"tache",in:["finances","devis","pointages"]},clients:{f:"client",in:["chantiers","devis"]},equipes:{f:"membre",in:["pointages"]}}[kind];
+  var LINK={chantiers:{f:"chantier",in:["taches","finances","achats","devis","pointages"]},taches:{f:"tache",in:["finances","achats","devis","pointages"]},clients:{f:"client",in:["chantiers","devis"]},equipes:{f:"membre",in:["pointages"]}}[kind];
   var n=0;if(LINK)LINK.in.forEach(function(k){S[k].forEach(function(x){if(x[LINK.f]===id)n++})});
   var msg="Supprimer cet élément ?";
   if(n){
-    if(kind=="chantiers")msg="Supprimer ce chantier ET ses "+n+" élément(s) liés (tâches, opérations, devis/factures, pointages) ? Cette action est définitive.";
+    if(kind=="chantiers")msg="Supprimer ce chantier ET ses "+n+" élément(s) liés (tâches, opérations, achats, devis/factures, pointages) ? Cette action est définitive.";
     else if(kind=="taches")msg="Supprimer cette tâche ? Les "+n+" élément(s) liés seront conservés mais ne seront plus rattachés à une tâche.";
     else if(kind=="clients")msg="Supprimer ce client ? Ses "+n+" chantier(s)/devis seront conservés, sans client.";
     else msg="Supprimer ce membre ? Ses "+n+" pointage(s) seront aussi supprimés.";
@@ -290,8 +303,8 @@ function del(kind,id){
   if(!confirm(msg))return;
   S[kind]=S[kind].filter(function(x){return x.id!==id});
   if(kind=="chantiers"){var tids=S.taches.filter(function(t){return t.chantier===id}).map(function(t){return t.id});
-    ["taches","finances","devis","pointages"].forEach(function(k){S[k]=S[k].filter(function(x){return x.chantier!==id&&tids.indexOf(x.tache)<0})})}
-  else if(kind=="taches"){["finances","devis","pointages"].forEach(function(k){S[k].forEach(function(x){if(x.tache===id)x.tache=""})})}
+    ["taches","finances","achats","devis","pointages"].forEach(function(k){S[k]=S[k].filter(function(x){return x.chantier!==id&&tids.indexOf(x.tache)<0})})}
+  else if(kind=="taches"){["finances","achats","devis","pointages"].forEach(function(k){S[k].forEach(function(x){if(x.tache===id)x.tache=""})})}
   else if(kind=="clients"){["chantiers","devis"].forEach(function(k){S[k].forEach(function(x){if(x.client===id)x.client=""})})}
   else if(kind=="equipes"){S.pointages=S.pointages.filter(function(p){return p.membre!==id});S.chantiers.forEach(function(c){if(c.equipe)c.equipe=c.equipe.filter(function(m){return m!==id})})}
   save();render();
@@ -300,24 +313,91 @@ function acts(k,id){return "<div class='row'><button class='btn g s' onclick=\"e
 function head(k,title){return "<div class='bar'><h2>"+title+"</h2><div class='row' style='margin:0'><button class='btn g' onclick=\"exportCSV('"+k+"')\">Exporter Excel</button><button class='btn' onclick=\"edit('"+k+"')\">+ Ajouter</button></div></div>"}
 function unpaid(){var t=0;S.devis.forEach(function(d){if(d.type=="Facture"&&d.statut!="Payé"&&d.statut!="Refusé")t+=Number(d.montant)||0});return t}
 function sums(cid){
-  var r=0,d=0;S.finances.forEach(function(x){if(!cid||x.chantier===cid){var v=Number(x.montant)||0;if(x.type=="Recette")r+=v;else d+=v}});
-  return{r:r,d:d,s:r-d};
+  var r=0,op=0,a=0;S.finances.forEach(function(x){if(!cid||x.chantier===cid){var v=Number(x.montant)||0;if(x.type=="Recette")r+=v;else op+=v}});
+  S.achats.forEach(function(x){if(!cid||x.chantier===cid)a+=atot(x)});
+  return{r:r,op:op,a:a,d:op+a,s:r-op-a};
+}
+/* ---------- Achats ---------- */
+var aView="liste",aCh="",aDu="",aAu="";
+function num(v){if(typeof v=="number")return isFinite(v)?v:0;var n=parseFloat(String(v==null?"":v).replace(/\s/g,"").replace(",","."));return isFinite(n)?n:0}
+function atot(a){return a.total!=null&&a.total!==""?Number(a.total)||0:Math.round(num(a.qte)*num(a.pu))}
+function fq(n){return (Math.round(num(n)*1000)/1000).toLocaleString("fr-FR")}
+function normTxt(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’'`]/g," ").replace(/(\d)[.,](\d)/g,"$1.$2").replace(/[^a-z0-9.³²]+/g," ").trim()}
+function akey(name){return normTxt(name).split(" ").filter(function(w){return w}).map(function(w){return w.length>3&&/[sx]$/.test(w)&&!/ss$/.test(w)?w.slice(0,-1):w}).join(" ")}
+function ukey(u){var k=akey(u);var M={"sac":"sac","sacs":"sac","kg":"kg","kilo":"kg","kilogramme":"kg","tonne":"t","t":"t","m3":"m³","m³":"m³","metre cube":"m³","m2":"m²","m²":"m²","metre carre":"m²","ml":"ml","m":"m","metre":"m","barre":"barre","piece":"pièce","pce":"pièce","pc":"pièce","u":"pièce","unite":"pièce","litre":"l","l":"l","voyage":"voyage","camion":"voyage","rouleau":"rouleau","paquet":"paquet","boite":"boîte","pot":"pot","seau":"seau","bidon":"bidon"};return M[k]||k}
+function sugg(src){
+  var seen={},out=[];
+  if(src=="unites"){["sac","kg","tonne","m³","m²","m","barre","pièce","litre","voyage","rouleau","paquet","boîte","pot","seau","bidon"].forEach(function(x){if(!seen[x]){seen[x]=1;out.push(x)}});return out}
+  var f=src=="articles"?"article":"fournisseur";
+  S.achats.slice().reverse().forEach(function(a){var v=a[f];if(!v)return;var k=akey(v);if(!seen[k]){seen[k]=1;out.push(v)}});
+  return out.sort(function(a,b){return a.localeCompare(b,"fr")});
+}
+function lastPrice(name){var k=akey(name),best=null;S.achats.forEach(function(a){if(akey(a.article)===k&&(!best||(a.date||"")>=(best.date||"")))best=a});return best}
+function aFilt(){return S.achats.filter(function(a){return(!aCh||a.chantier===aCh)&&(!aDu||(a.date||"")>=aDu)&&(!aAu||(a.date||"")<=aAu)})}
+function groupMat(list){
+  var g={};
+  list.forEach(function(a){var k=akey(a.article)+"|"+ukey(a.unite);
+    var x=g[k]||(g[k]={names:{},unite:ukey(a.unite)||a.unite||"",qte:0,tot:0,n:0,min:Infinity,max:0,last:"",cat:a.cat,chs:{}});
+    x.names[a.article]=(x.names[a.article]||0)+1;x.qte+=num(a.qte);x.tot+=atot(a);x.n++;
+    var pu=num(a.pu);if(pu<x.min)x.min=pu;if(pu>x.max)x.max=pu;if((a.date||"")>x.last)x.last=a.date||"";if(a.chantier)x.chs[a.chantier]=1});
+  return Object.keys(g).map(function(k){var x=g[k];x.nom=Object.keys(x.names).sort(function(a,b){return x.names[b]-x.names[a]})[0];x.pm=x.qte?x.tot/x.qte:0;if(x.min==Infinity)x.min=0;return x}).sort(function(a,b){return b.tot-a.tot});
+}
+function groupDate(list){
+  var g={};
+  list.forEach(function(a){var d=a.date||"(sans date)";var x=g[d]||(g[d]={date:d,tot:0,n:0,arts:{}});x.tot+=atot(a);x.n++;x.arts[a.article]=1});
+  return Object.keys(g).map(function(k){return g[k]}).sort(function(a,b){return b.date.localeCompare(a.date)});
+}
+function dfr(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d||""))return d||"";var p=d.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function aSet(k,v){if(k=="v")aView=v;if(k=="c")aCh=v;if(k=="du")aDu=v;if(k=="au")aAu=v;render()}
+function exportAchats(){
+  var l=aFilt(),rows,name;
+  if(aView=="mat"){name="achats-par-materiau.csv";rows=[["Matériau","Unité","Quantité totale","Montant total","Prix moyen","Prix min","Prix max","Nb d’achats","Dernier achat"]];
+    groupMat(l).forEach(function(x){rows.push([x.nom,x.unite,fq(x.qte),Math.round(x.tot),Math.round(x.pm),x.min,x.max,x.n,dfr(x.last)])})}
+  else if(aView=="date"){name="achats-par-date.csv";rows=[["Date","Montant total","Nb d’achats","Articles"]];
+    groupDate(l).forEach(function(x){rows.push([dfr(x.date),Math.round(x.tot),x.n,Object.keys(x.arts).join(", ")])})}
+  else{name="achats.csv";rows=[["Date","Article","Catégorie","Quantité","Unité","Prix unitaire","Total","Chantier","Tâche","Fournisseur","Note"]];
+    l.slice().sort(function(a,b){return(b.date||"").localeCompare(a.date||"")}).forEach(function(a){rows.push([dfr(a.date),a.article,a.cat,fq(a.qte),a.unite,a.pu,atot(a),nm("chantiers",a.chantier),a.tache?nm("taches",a.tache):"",a.fournisseur,a.note])})}
+  dl(name,"\ufeff"+rows.map(function(r){return r.map(csvCell).join(";")}).join("\r\n"),"text/csv");
 }
 
 var V={
+achats:function(){
+  var l=aFilt(),tot=0;l.forEach(function(a){tot+=atot(a)});
+  var h="<div class='bar'><h2>Achats</h2><div class='row' style='margin:0'><button class='btn g' onclick='exportAchats()'>Exporter Excel</button><button class='btn' onclick=\"edit('achats')\">+ Ajouter un achat</button></div></div>"+
+  "<div class='row' style='flex-wrap:wrap;margin:0 0 10px'>"+[["liste","Liste des achats"],["mat","Par matériau"],["date","Par date"]].map(function(x){return"<button class='btn s "+(aView==x[0]?"":"g")+"' onclick=\"aSet('v','"+x[0]+"')\">"+x[1]+"</button>"}).join("")+"</div>"+
+  "<div class='card' style='margin-bottom:10px'><div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px'>"+
+  "<div><label style='margin:0'>Chantier</label><select onchange=\"aSet('c',this.value)\"><option value=''>Tous les chantiers</option>"+S.chantiers.map(function(c){return"<option value='"+c.id+"'"+(c.id===aCh?" selected":"")+">"+esc(c.nom)+"</option>"}).join("")+"</select></div>"+
+  "<div><label style='margin:0'>Du</label><input type='date' value='"+esc(aDu)+"' onchange=\"aSet('du',this.value)\"></div>"+
+  "<div><label style='margin:0'>Au</label><input type='date' value='"+esc(aAu)+"' onchange=\"aSet('au',this.value)\"></div></div></div>"+
+  "<div class='grid' style='margin-bottom:12px'><div class='card'><div class='mu'>Total des achats</div><div class='kpi ko'>"+fm(tot)+"</div></div><div class='card'><div class='mu'>Nombre d’achats</div><div class='kpi'>"+l.length+"</div></div><div class='card'><div class='mu'>Matériaux différents</div><div class='kpi'>"+groupMat(l).length+"</div></div></div>";
+  if(!S.achats.length)return h+"<div class='empty'>Aucun achat. Touchez « + Ajouter un achat » : article, quantité, unité et prix unitaire. Le total est calculé automatiquement.</div>";
+  if(!l.length)return h+"<div class='empty'>Aucun achat pour ce filtre.</div>";
+  if(aView=="mat"){var g=groupMat(l);
+    var cards="<div class='om'>"+g.map(function(x){return"<div class='card' style='margin-bottom:8px'><b>"+esc(x.nom)+"</b>"+(Object.keys(x.names).length>1?"<div class='mu'>"+esc(Object.keys(x.names).join(" · "))+"</div>":"")+"<div style='display:flex;justify-content:space-between;gap:8px;margin-top:6px'><div><div class='mu'>Quantité totale</div><b style='font-size:17px'>"+fq(x.qte)+" "+esc(x.unite)+"</b></div><div style='text-align:right'><div class='mu'>Montant</div><b style='font-size:17px'>"+fm(Math.round(x.tot))+"</b></div></div><div class='mu' style='margin-top:4px'>Prix moyen "+fm(Math.round(x.pm))+(x.unite?" / "+esc(x.unite):"")+" · "+x.n+" achat(s) · dernier le "+dfr(x.last)+"</div></div>"}).join("")+"<div class='card'><b>Total : "+fm(tot)+"</b></div></div>";
+    return h+"<div class='mu' style='margin-bottom:6px'>Les articles au nom proche (majuscules, accents, pluriel) sont regroupés, par unité.</div>"+cards+"<div class='tw od'><table><tr><th>Matériau</th><th>Quantité totale</th><th>Montant total</th><th>Prix moyen</th><th>Prix min – max</th><th>Achats</th><th>Dernier achat</th></tr>"+
+    g.map(function(x){return"<tr><td><b>"+esc(x.nom)+"</b>"+(Object.keys(x.names).length>1?"<br><span class='mu'>"+esc(Object.keys(x.names).join(" · "))+"</span>":"")+"</td><td><b>"+fq(x.qte)+"</b> "+esc(x.unite)+"</td><td>"+fm(Math.round(x.tot))+"</td><td>"+fm(Math.round(x.pm))+(x.unite?" / "+esc(x.unite):"")+"</td><td>"+fm(x.min)+" – "+fm(x.max)+"</td><td>"+x.n+"</td><td>"+dfr(x.last)+"</td></tr>"}).join("")+
+    "<tr><th>Total</th><th></th><th>"+fm(tot)+"</th><th colspan='4'></th></tr></table></div>"}
+  if(aView=="date"){var gd=groupDate(l);
+    return h+"<div class='tw'><table><tr><th>Date</th><th>Montant dépensé</th><th>Achats</th><th>Articles</th></tr>"+
+    gd.map(function(x){return"<tr><td><b>"+dfr(x.date)+"</b></td><td><b>"+fm(x.tot)+"</b></td><td>"+x.n+"</td><td style='white-space:normal;min-width:180px'>"+esc(Object.keys(x.arts).join(", "))+"</td></tr>"}).join("")+
+    "<tr><th>Total</th><th>"+fm(tot)+"</th><th>"+l.length+"</th><th></th></tr></table></div>"}
+  var ls=l.slice().sort(function(a,b){return(b.date||"").localeCompare(a.date||"")});
+  return h+"<div class='tw'><table><tr><th>Date</th><th>Article</th><th>Qté</th><th>Prix unit.</th><th>Total</th><th>Chantier</th><th>Fournisseur</th><th></th></tr>"+
+  ls.map(function(a){return"<tr><td>"+dfr(a.date)+"</td><td>"+esc(a.article)+(a.tache?"<br><span class='mu'>"+esc(nm("taches",a.tache))+"</span>":"")+"</td><td>"+fq(a.qte)+" "+esc(a.unite)+"</td><td>"+fm(a.pu)+"</td><td><b>"+fm(atot(a))+"</b></td><td>"+esc(nm("chantiers",a.chantier))+"</td><td>"+esc(a.fournisseur||"")+"</td><td><button class='btn g s' onclick=\"edit('achats','"+a.id+"')\">✎</button> <button class='btn g s' onclick=\"del('achats','"+a.id+"')\">✕</button></td></tr>"}).join("")+"</table></div>";
+},
 dash:function(){
   var t=sums(),act=S.chantiers.filter(function(c){return c.statut=="En cours"}).length;
   var h="<div class='grid'>"+
   "<div class='card'><div class='mu'>Chantiers en cours</div><div class='kpi'>"+act+" / "+S.chantiers.length+"</div></div>"+
   "<div class='card'><div class='mu'>Recettes</div><div class='kpi ok'>"+fm(t.r)+"</div></div>"+
-  "<div class='card'><div class='mu'>Dépenses</div><div class='kpi ko'>"+fm(t.d)+"</div></div>"+
+  "<div class='card'><div class='mu'>Dépenses totales</div><div class='kpi ko'>"+fm(t.d)+"</div><div class='mu'>dont achats "+fm(t.a)+"</div></div>"+
   "<div class='card'><div class='mu'>Solde</div><div class='kpi "+(t.s>=0?"ok":"ko")+"'>"+fm(t.s)+"</div></div>"+
   "<div class='card'><div class='mu'>Factures à encaisser</div><div class='kpi'>"+fm(unpaid())+"</div></div>"+
   "<div class='card'><div class='mu'>Main-d’œuvre pointée</div><div class='kpi'>"+fm(mo())+"</div></div></div>"+
   "<div class='bar'><h2>Budget par chantier</h2></div>";
   if(!S.chantiers.length)return h+"<div class='empty'>Commencez par ajouter un client, puis un chantier.</div>";
   return h+"<div class='tw'><table><tr><th>Chantier</th><th>Budget</th><th>Dépensé</th><th>Reste</th><th>Avancement</th></tr>"+
-  S.chantiers.map(function(c){var s=sums(c.id),re=c.budget-s.d;return"<tr><td>"+esc(c.nom)+"</td><td>"+fm(c.budget)+"</td><td>"+fm(s.d)+"</td><td class='"+(re>=0?"ok":"ko")+"'>"+fm(re)+"</td><td>"+(c.avanc||0)+"%</td></tr>"}).join("")+"</table></div>";
+  S.chantiers.map(function(c){var s=sums(c.id),re=(c.budget||0)-s.d;return"<tr><td>"+esc(c.nom)+"</td><td>"+fm(c.budget)+"</td><td>"+fm(s.d)+"</td><td class='"+(re>=0?"ok":"ko")+"'>"+fm(re)+"</td><td>"+(c.avanc||0)+"%</td></tr>"}).join("")+"</table></div>";
 },
 chantiers:function(){
   var h=head("chantiers","Chantiers");
@@ -343,7 +423,7 @@ clients:function(){
     return"<div class='card'><h3>"+esc(c.nom)+"</h3><div class='mu'>"+esc(c.tel||"—")+"<br>"+esc(c.email||"—")+"<br>"+esc(c.adresse||"—")+"<br>"+n+" chantier(s)</div>"+acts("clients",c.id)+"</div>"}).join("")+"</div>";
 },
 finances:function(){
-  var t=sums(),h=head("finances","Finances")+"<div class='grid' style='margin-bottom:12px'><div class='card'><div class='mu'>Recettes</div><div class='kpi ok'>"+fm(t.r)+"</div></div><div class='card'><div class='mu'>Dépenses</div><div class='kpi ko'>"+fm(t.d)+"</div></div><div class='card'><div class='mu'>Solde</div><div class='kpi "+(t.s>=0?"ok":"ko")+"'>"+fm(t.s)+"</div></div></div>";
+  var t=sums(),h=head("finances","Finances")+"<div class='grid' style='margin-bottom:12px'><div class='card'><div class='mu'>Recettes</div><div class='kpi ok'>"+fm(t.r)+"</div></div><div class='card'><div class='mu'>Autres dépenses</div><div class='kpi ko'>"+fm(t.op)+"</div></div><div class='card'><div class='mu'>Achats <a href='#' onclick=\"tab='achats';render();return false\" style='color:var(--ac)'>(voir)</a></div><div class='kpi ko'>"+fm(t.a)+"</div></div><div class='card'><div class='mu'>Solde (recettes − dépenses − achats)</div><div class='kpi "+(t.s>=0?"ok":"ko")+"'>"+fm(t.s)+"</div></div></div>";
   if(!S.finances.length)return h+"<div class='empty'>Aucune opération.</div>";
   var l=S.finances.slice().sort(function(a,b){return(b.date||"").localeCompare(a.date||"")});
   return h+"<div class='tw'><table><tr><th>Date</th><th>Type</th><th>Montant</th><th>Chantier</th><th>Tâche</th><th>Catégorie</th><th>Description</th><th></th></tr>"+
@@ -382,13 +462,16 @@ rapport:function(){
   var c=by("chantiers",rapC);
   if(!c)return sel+"<div class='empty'>Choisissez un chantier pour générer son rapport.</div>";
   var s=sums(c.id),m=mo(c.id),cats={};
-  S.finances.forEach(function(f){if(f.chantier===c.id&&f.type=="Dépense")cats[f.cat]=(cats[f.cat]||0)+f.montant});
+  S.finances.forEach(function(f){if(f.chantier===c.id&&f.type=="Dépense")cats[f.cat]=(cats[f.cat]||0)+(Number(f.montant)||0)});
+  var al=S.achats.filter(function(a){return a.chantier===c.id});al.forEach(function(a){var k="Achats — "+(a.cat||"Autre");cats[k]=(cats[k]||0)+atot(a)});
   function tb(head,rows){return rows.length?"<div class='tw'><table><tr>"+head.map(function(x){return"<th>"+x+"</th>"}).join("")+"</tr>"+rows.map(function(r){return"<tr>"+r.map(function(x){return"<td>"+esc(x)+"</td>"}).join("")+"</tr>"}).join("")+"</table></div>":"<div class='mu'>Aucune donnée.</div>"}
-  var body="<div class='rep' id='rep'>"+entHead()+"<h2>Rapport de chantier :"+esc(c.nom)+"</h2><div class='mu'>Édité le "+new Date().toLocaleDateString("fr-FR")+"</div>"+
+  var body="<div class='rep' id='rep'>"+entHead()+"<h2>Rapport de chantier : "+esc(c.nom)+"</h2><div class='mu'>Édité le "+new Date().toLocaleDateString("fr-FR")+"</div>"+
   "<h3>Informations</h3><div>Client : "+esc(nm("clients",c.client))+"<br>Lieu : "+esc(c.lieu||"—")+"<br>Statut : "+esc(c.statut)+" · Avancement : "+(c.avanc||0)+"%<br>Période : "+esc(c.debut||"?")+" → "+esc(c.fin||"?")+"<br>Équipe : "+esc((c.equipe||[]).map(function(i){return nm("equipes",i)}).join(", ")||"—")+"</div>"+
-  "<h3>Synthèse financière</h3>"+tb(["Budget","Recettes","Dépenses","Main-d’œuvre pointée","Reste sur budget"],[[fm(c.budget),fm(s.r),fm(s.d),fm(m),fm(c.budget-s.d)]])+
+  "<h3>Synthèse financière</h3>"+tb(["Budget","Recettes","Achats","Autres dépenses","Main-d’œuvre pointée","Reste sur budget"],[[fm(c.budget),fm(s.r),fm(s.a),fm(s.op),fm(m),fm((c.budget||0)-s.d)]])+
   "<h3>Dépenses par catégorie</h3>"+tb(["Catégorie","Montant"],Object.keys(cats).map(function(k){return[k,fm(cats[k])]}))+
   "<h3>Tâches et budgets</h3>"+tb(["Tâche","Statut","Budget","Coût facturé","Matériaux","Main-d’œuvre","Autres","Coût utilisé","Reste budget","Solde"],S.taches.filter(function(t){return t.chantier===c.id}).map(function(t){var k=tcost(t.id);return[t.nom,t.statut,fm(t.budget),fm(k.fact),fm(k.mat),fm(k.mo),fm(k.aut),fm(k.use),fm((t.budget||0)-k.use),fm(k.fact-k.use)]}))+
+  "<h3>Achats par matériau</h3>"+tb(["Matériau","Quantité","Montant","Prix moyen"],groupMat(al).map(function(x){return[x.nom,fq(x.qte)+" "+x.unite,fm(Math.round(x.tot)),fm(Math.round(x.pm))]}))+
+  "<h3>Achats par date</h3>"+tb(["Date","Montant","Nb d’achats"],groupDate(al).map(function(x){return[dfr(x.date),fm(x.tot),x.n]}))+
   "<h3>Devis et factures</h3>"+tb(["N°","Type","Date","Montant","Statut"],S.devis.filter(function(d){return d.chantier===c.id}).map(function(d){return[d.numero,d.type,d.date,fm(d.montant),d.statut]}))+
   "<h3>Pointages</h3>"+tb(["Date","Ouvrier","Jours","Coût"],S.pointages.filter(function(p){return p.chantier===c.id}).map(function(p){var e=by("equipes",p.membre);return[p.date,nm("equipes",p.membre),p.jours,fm((p.jours||0)*(e?e.tarif||0:0))]}))+
   "<h3>Opérations financières</h3>"+tb(["Date","Type","Montant","Catégorie","Description"],S.finances.filter(function(f){return f.chantier===c.id}).map(function(f){return[f.date,f.type,fm(f.montant),f.cat,f.desc]}))+"</div>";
@@ -398,7 +481,7 @@ function dlRapport(){
   var e=$("rep");if(!e)return;
   dl("rapport-"+(nm("chantiers",rapC)).replace(/\W+/g,"-")+".html","<!doctype html><html lang='fr'><meta charset='utf-8'><title>Rapport</title><style>body{font:14px system-ui;margin:24px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ccc;padding:6px;text-align:left}</style>"+e.outerHTML,"text/html");
 }
-var TABS=[["dash","Tableau de bord"],["chantiers","Chantiers"],["taches","Tâches"],["equipes","Équipes"],["clients","Clients"],["devis","Devis / Factures"],["pointages","Pointage"],["finances","Finances"],["rapport","Rapport"]];
+var TABS=[["dash","Tableau de bord"],["chantiers","Chantiers"],["taches","Tâches"],["equipes","Équipes"],["clients","Clients"],["devis","Devis / Factures"],["pointages","Pointage"],["achats","Achats"],["finances","Finances"],["rapport","Rapport"]];
 function render(){
   var en=(S.ent&&S.ent.nom)||"";
   $("ttl").textContent=en;
@@ -488,7 +571,7 @@ function doInstall(){
   "</div><div class='row' style='margin-top:16px;justify-content:flex-end'><button type='button' class='btn' id='cx'>Fermer</button></div>";
   $("cx").onclick=function(){$("dlg").close()};$("dlg").showModal();
 }
-var APP_VERSION="20261118-2300";
+var APP_VERSION="20261124-2000";
 var updPending=false;
 function applyUpdate(){
   if($("dlg").open){updPending=true;return}
